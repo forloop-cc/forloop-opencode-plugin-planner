@@ -10,6 +10,8 @@ type RegistryEntry = {
   kind?: 'system' | 'user';
   billingPrice?: number | null;
   billingUnit?: string | null;
+  billingPerUnits?: number | null;
+  billingRounding?: string | null;
   billingCurrency?: string | null;
 };
 
@@ -32,7 +34,7 @@ export function createA2ACheckWalletTool(client: ForLoopAPIClient) {
       quantity: tool.schema
         .number()
         .optional()
-        .describe('Expected billable units for the estimate (default 1; e.g. emails or deliveries)'),
+        .describe('Expected billable units for the estimate (default 1; e.g. emails, deliveries, or tokens). The tool applies the service billingPerUnits and rounding.'),
     },
     async execute(args, context) {
       const tokenResult = await validateToken();
@@ -84,7 +86,11 @@ export function createA2ACheckWalletTool(client: ForLoopAPIClient) {
           return lines.join('\n');
         }
 
-        const unit = target.billingUnit ? ` per ${target.billingUnit}` : ' per success';
+        const perUnits =
+          target.billingPerUnits && target.billingPerUnits > 0 ? target.billingPerUnits : 1;
+        const unit = target.billingUnit
+          ? ` per ${perUnits > 1 ? `${perUnits.toLocaleString('en-US')} ${target.billingUnit}s` : target.billingUnit}`
+          : ' per success';
         lines.push('', `## Target: ${target.name} (\`${target.serviceCode ?? target.agentId}\`)`);
 
         if (target.billingPrice === null || target.billingPrice === undefined) {
@@ -98,7 +104,19 @@ export function createA2ACheckWalletTool(client: ForLoopAPIClient) {
 
         const price = target.billingPrice;
         const priceCurrency = target.billingCurrency || currency;
-        const estimate = price * quantity;
+        const rawEstimate = (price * quantity) / perUnits;
+        const rounding = target.billingRounding || 'ceil';
+        const estimate =
+          price === 0
+            ? 0
+            : Math.max(
+                1,
+                rounding === 'floor'
+                  ? Math.floor(rawEstimate)
+                  : rounding === 'round'
+                    ? Math.round(rawEstimate)
+                    : Math.ceil(rawEstimate)
+              );
         const shortfall = Math.max(0, estimate - wallet.available);
 
         lines.push(

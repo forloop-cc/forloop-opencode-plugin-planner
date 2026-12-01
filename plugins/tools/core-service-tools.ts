@@ -14,6 +14,8 @@ type RegistryEntry = {
   baseUrl?: string | null;
   billingPrice?: number | null;
   billingUnit?: string | null;
+  billingPerUnits?: number | null;
+  billingRounding?: string | null;
   billingCurrency?: string | null;
   version?: string | null;
   versionStatus?: string | null;
@@ -34,7 +36,9 @@ const subjectTypeFor = (target: RegistryEntry): 'user' | 'app' =>
 const formatPrice = (entry: RegistryEntry): string => {
   if (entry.billingPrice == null) return 'price TBD';
   const currency = entry.billingCurrency || 'FLC';
-  const unit = entry.billingUnit ? ` per ${entry.billingUnit}` : ' per success';
+  const unit = entry.billingUnit
+    ? ` per ${entry.billingPerUnits && entry.billingPerUnits > 1 ? `${entry.billingPerUnits.toLocaleString('en-US')} ${entry.billingUnit}s` : entry.billingUnit}`
+    : ' per success';
   return `${entry.billingPrice} ${currency}${unit}`;
 };
 
